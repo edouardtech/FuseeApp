@@ -113,6 +113,7 @@ body { background: #2f6a3c; color: var(--ink); font-family: var(--ui); overflow:
 
 /* Écran titre */
 #title { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; background: linear-gradient(180deg, rgba(20,40,30,.1), rgba(20,40,30,.45)); }
+#pAcc, #pDuo, #pOpt { z-index: 14; }
 #title h1 { margin: 0; font: 700 clamp(56px, 15vw, 120px) var(--display); color: #fff; line-height: .9; text-shadow: 0 6px 0 var(--wood), 0 10px 30px rgba(0,0,0,.35); letter-spacing: .01em; }
 #title h1 span { display: block; color: var(--gold); text-shadow: 0 6px 0 var(--orange-d), 0 10px 30px rgba(0,0,0,.35); }
 #title p { margin: 6px 0 18px; font: 700 18px var(--ui); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
@@ -174,7 +175,9 @@ body { background: #2f6a3c; color: var(--ink); font-family: var(--ui); overflow:
   <p>Chipe des pique-niques, déguise-toi, pêche, cherche des trésors… et fais voler un camping-car !</p>
   <button class="btn go" id="bPlay">Jouer</button>
   <button class="btn" id="bNew" hidden>Nouvelle partie</button>
+  <button class="btn" id="bDuoT">👫 Jouer à deux</button>
   <button class="btn" id="bOptT">Options</button>
+  <button class="btn small" id="bAccT" style="margin-top:6px"></button>
   <button class="btn small" id="bLangT" style="margin-top:6px"></button>
   <button class="btn small" id="bInstall" style="margin-top:6px" hidden></button>
   <div id="installTip" hidden style="max-width:340px;margin:8px auto 0;font:700 14px/1.35 Nunito,sans-serif;color:#fff;background:rgba(0,0,0,.35);border-radius:14px;padding:10px 14px"></div>
@@ -212,6 +215,7 @@ body { background: #2f6a3c; color: var(--ink); font-family: var(--ui); overflow:
   <h2>Pause</h2>
   <button class="btn go" data-close>Reprendre</button>
   <button class="btn" id="bJournal">Journal des missions</button>
+  <button class="btn" id="bDuoP">👫 Jouer à deux</button>
   <button class="btn" id="bOpt">Options</button>
   <button class="btn" id="bHelp">Commandes</button>
   <button class="btn" id="bQuit">Écran titre</button>
@@ -227,6 +231,38 @@ body { background: #2f6a3c; color: var(--ink); font-family: var(--ui); overflow:
   <div class="row" style="margin-top:10px"><span style="flex:1;font-weight:800">Tout recommencer depuis le début</span><button class="btn small" id="oReset">Recommencer</button></div>
   <p style="margin:8px 0 0;font-size:13px;opacity:.75">💾 Ta partie se sauvegarde toute seule pendant que tu joues.</p>
   <button class="btn" data-close style="margin-top:14px">Fermer</button>
+</div></div>
+
+<div class="panel" id="pAcc" hidden><div class="box" style="max-width:440px">
+  <h2 id="accTitle"></h2>
+  <div id="accList"></div>
+  <div id="accForm">
+    <input id="accName" maxlength="12" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:2px solid #e3d3bd;font:700 18px var(--ui);margin:6px 0">
+    <div id="accAnimLbl" style="font-weight:800;margin:8px 0 4px"></div>
+    <div class="row" id="accAnims" style="gap:6px"></div>
+    <div id="accColLbl" style="font-weight:800;margin:10px 0 4px"></div>
+    <div class="row" id="accCols" style="gap:8px"></div>
+    <button class="btn go" id="accOk" style="margin-top:12px"></button>
+  </div>
+  <button class="btn" id="accNew"></button>
+  <button class="btn" data-close style="margin-top:6px" id="accClose"></button>
+</div></div>
+
+<div class="panel" id="pDuo" hidden><div class="box" style="max-width:440px">
+  <h2 id="duoTitle"></h2>
+  <p id="duoAcc" style="font-weight:700;margin:0 0 8px"></p>
+  <div id="duoMain">
+    <button class="btn go" id="duoHost"></button>
+    <div class="row" style="margin-top:6px"><input id="duoCode" maxlength="4" autocomplete="off" style="flex:1 1 120px;min-width:0;padding:12px 14px;border-radius:14px;border:2px solid #e3d3bd;font:700 22px var(--display);text-transform:uppercase;letter-spacing:.2em;text-align:center"><button class="btn small" id="duoJoin"></button></div>
+  </div>
+  <div id="duoState" style="font-weight:800;font-size:18px;margin:12px 0;min-height:24px;line-height:1.35"></div>
+  <div id="duoIn" hidden>
+    <button class="btn go" id="duoGo"></button>
+    <button class="btn" id="duoWave"></button>
+  </div>
+  <button class="btn" id="duoStop" hidden></button>
+  <p id="duoHelp" style="font-size:13px;opacity:.8;margin:8px 0 0;line-height:1.4"></p>
+  <button class="btn" data-close style="margin-top:10px" id="duoClose"></button>
 </div></div>
 
 <div class="panel" id="pHelp" hidden><div class="box" style="max-width:460px">
@@ -286,14 +322,20 @@ function canvasTex(w, h, draw) {
 }
 
 // ================= Sauvegarde =================
-const SAVE_KEY = 'ours-malin-2';
+// Comptes : chaque joueur de l'appareil a son prénom, son animal et sa propre sauvegarde.
+// Le premier compte garde l'ancienne sauvegarde, pour ne rien perdre.
+const ACC = { list: [], cur: null };
+try { ACC.list = JSON.parse(localStorage.getItem('ours-malin-comptes') || '[]') || []; const id = localStorage.getItem('ours-malin-compte-actuel'); ACC.cur = ACC.list.find(a => a.id === id) || ACC.list[0] || null; } catch (e) {}
+const accSaveKey = a => !a || !ACC.list.length || a.id === ACC.list[0].id ? 'ours-malin-2' : 'ours-malin-2-' + a.id;
+let SAVE_KEY = accSaveKey(ACC.cur);
+function accStore() { try { localStorage.setItem('ours-malin-comptes', JSON.stringify(ACC.list)); if (ACC.cur) localStorage.setItem('ours-malin-compte-actuel', ACC.cur.id); } catch (e) {} SAVE_KEY = accSaveKey(ACC.cur); }
 const OPT = { music: true, sfx: true, voice: true, quality: 0 };
-try { Object.assign(OPT, JSON.parse(localStorage.getItem(SAVE_KEY + '-opt') || '{}')); } catch (e) {}
-function saveOpts() { try { localStorage.setItem(SAVE_KEY + '-opt', JSON.stringify(OPT)); } catch (e) {} }
+try { Object.assign(OPT, JSON.parse(localStorage.getItem('ours-malin-2-opt') || '{}')); } catch (e) {}
+function saveOpts() { try { localStorage.setItem('ours-malin-2-opt', JSON.stringify(OPT)); } catch (e) {} }
 // La partie est gardée dans le navigateur ET dans le compte claude.ai (là, elle ne s'efface jamais).
 // On prend toujours la sauvegarde la plus récente des deux.
 const CLOUD = { ref: null, last: '', lastT: 0, busy: false, pending: null, save: null, loading: true };
-function loadGame() { let a = null; try { a = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {} const b = CLOUD.save; return b && (!a || (b._t || 0) > (a._t || 0)) ? b : a; }
+function loadGame() { let a = null; try { a = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {} const b = SAVE_KEY === 'ours-malin-2' ? CLOUD.save : null; return b && (!a || (b._t || 0) > (a._t || 0)) ? b : a; }
 function cloudWrite(json, force) {
   if (!CLOUD.ref || json === CLOUD.last) return;
   if (CLOUD.busy || (!force && Date.now() - CLOUD.lastT < 20000)) { CLOUD.pending = json; return; }
@@ -1460,8 +1502,8 @@ function sculptSDF(prims, x, y, z) {
   return d;
 }
 function sculptGeo(prims, o) {
-  o = o || {}; const RES = o.res || 44, FUR = o.fur !== false;
-  const key = RES + ':' + prims.map(q => q.t === 1 ? [q.a.x, q.a.y, q.a.z, q.b.x, q.b.y, q.b.z, q.ra, q.rb, q.c] : [q.t, q.e, q.r, q.c]).flat(3).map(v => Math.round(v * 1000)).join(',');
+  o = o || {}; const RES = o.res || 44, FUR = o.fur !== false, FACET = !!o.facet;
+  const key = RES + (FACET ? 'f' : '') + ':' + prims.map(q => q.t === 1 ? [q.a.x, q.a.y, q.a.z, q.b.x, q.b.y, q.b.z, q.ra, q.rb, q.c] : [q.t, q.e, q.r, q.c]).flat(3).map(v => Math.round(v * 1000)).join(',');
   if (sculptCache.has(key)) return sculptCache.get(key);
   // Boîte autour de la forme
   const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
@@ -1515,9 +1557,10 @@ function sculptGeo(prims, o) {
     const fx = uy * wz - uz * wy, fy = uz * wx - ux * wz, fz = ux * wy - uy * wx;
     if (fx * (nor[a] + nor[b] + nor[c]) + fy * (nor[a + 1] + nor[b + 1] + nor[c + 1]) + fz * (nor[a + 2] + nor[b + 2] + nor[c + 2]) < 0) { const s = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = s; }
   }
-  const geo = new T.BufferGeometry();
+  let geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
   geo.setIndex(idx); geo.computeBoundingSphere();
+  if (FACET) { geo = facetGeo(geo); }
   sculptCache.set(key, geo);
   return geo;
 }
@@ -1525,12 +1568,19 @@ function sculptGeo(prims, o) {
 function blobGeo(balls, res) {
   const I = new T.Matrix4().elements;
   const prims = balls.map(([x, y, z, r, sy]) => { const inv = new T.Matrix4().makeTranslation(-x, -y, -z).elements; return { t: 0, e: inv.slice(), r: [r, r * (sy || 1), r], c: [1, 1, 1], k: r * 0.55, p: new T.Vector3(x, y, z), R: r }; });
-  return sculptGeo(prims, { res, fur: false }).clone();
+  return sculptGeo(prims, { res, fur: false, facet: true }).clone();
+}
+// Style « low poly » : chaque petit triangle a sa propre couleur et sa lumière, comme une pierre taillée
+function facetGeo(g) {
+  const n = g.toNonIndexed(), c = n.attributes.color;
+  if (c) for (let i = 0; i < c.count; i += 3) for (let k = 0; k < 3; k++) { const v = (c.getComponent(i, k) + c.getComponent(i + 1, k) + c.getComponent(i + 2, k)) / 3; c.setComponent(i, k, v); c.setComponent(i + 1, k, v); c.setComponent(i + 2, k, v); }
+  n.deleteAttribute('normal'); n.computeVertexNormals(); n.computeBoundingSphere();
+  return n;
 }
 function sculptGroup(group) {
   const { prims, used } = sculptPrims(group);
   if (prims.length < 2 && !(prims.length === 1 && prims[0].box)) return;
-  const geo = sculptGeo(prims);
+  const geo = sculptGeo(prims, { res: 24, facet: true });
   for (const m of used) group.remove(m);
   const sm = new T.Mesh(geo, sculptMat); sm.castShadow = true; sm.userData.sculpt = 1; group.add(sm);
   // Les yeux et leurs reflets ressortent bien de la nouvelle forme
@@ -9459,6 +9509,239 @@ $('oLang').addEventListener('click', switchLang); $('bLangT').addEventListener('
   });
   addEventListener('appinstalled', () => { b.hidden = true; tip.hidden = true; });
 }
+// ================= Comptes et jeu à deux =================
+// Un compte = un prénom, un animal et une couleur, gardés dans l'appareil, avec sa propre sauvegarde.
+// À deux : une partie a un code de 4 lettres. Chacun joue sur son écran, voit l'animal de l'autre,
+// et l'aventure avance pour les deux (les missions, les objets trouvés, les chapitres).
+const ACC_ANIMS = [['ours', '🐻', 'Ours', 'Bear'], ['oursb', '🐻‍❄️', 'Ours blanc', 'Polar bear'], ['castor', '🦫', 'Castor', 'Beaver'], ['loutre', '🦦', 'Loutre', 'Otter'], ['renard', '🦊', 'Renard', 'Fox'], ['raton', '🦝', 'Raton laveur', 'Raccoon'], ['pingouin', '🐧', 'Pingouin', 'Penguin'], ['lapin', '🐰', 'Lapin', 'Rabbit']];
+const ACC_COLS = ['#e8783a', '#3a8ad8', '#3aa860', '#d84a8a', '#8a5ad8', '#e0b020'];
+const accAnim = k => ACC_ANIMS.find(a => a[0] === k) || ACC_ANIMS[0];
+const ACCF = { anim: 'ours', col: ACC_COLS[0], edit: null };
+function accLabel() { const a = ACC.cur; $('bAccT').textContent = a ? accAnim(a.anim)[1] + ' ' + a.name + ' · ' + (EN ? 'change' : 'changer') : (EN ? '👤 Create my account' : '👤 Créer mon compte'); }
+function accOpen(edit, keep) {
+  ACCF.edit = edit || null; const a = edit || {};
+  if (!keep) { ACCF.anim = a.anim || 'ours'; ACCF.col = a.col || ACC_COLS[ACC.list.length % ACC_COLS.length]; ACCF.name = a.name || ''; }
+  $('accTitle').textContent = !ACC.list.length ? (EN ? '👤 Create your account' : '👤 Crée ton compte') : edit ? (EN ? '✏️ My account' : '✏️ Mon compte') : (EN ? '👤 Accounts on this device' : '👤 Les comptes de cet appareil');
+  $('accName').placeholder = EN ? 'Your first name' : 'Ton prénom'; $('accName').value = ACCF.name || '';
+  $('accAnimLbl').textContent = EN ? 'Your animal (what your friend sees):' : 'Ton animal (celui que ton ami voit) :';
+  $('accColLbl').textContent = EN ? 'Your colour:' : 'Ta couleur :';
+  $('accOk').textContent = edit ? (EN ? 'Save' : 'Enregistrer') : (EN ? 'Create my account' : 'Créer mon compte');
+  $('accNew').textContent = EN ? '➕ New account' : '➕ Nouveau compte';
+  $('accClose').textContent = EN ? 'Close' : 'Fermer';
+  const showForm = !ACC.list.length || !!edit || ACCF.adding;
+  $('accForm').hidden = !showForm; $('accNew').hidden = showForm; $('accClose').hidden = !ACC.list.length;
+  const L = $('accList'); L.innerHTML = '';
+  if (!showForm) ACC.list.forEach(x => {
+    const row = document.createElement('div'); row.className = 'row'; row.style.marginBottom = '6px';
+    const b = document.createElement('button'); b.className = 'btn' + (x === ACC.cur ? ' go' : ''); b.style.flex = '1 1 160px';
+    b.textContent = accAnim(x.anim)[1] + ' ' + x.name + (x === ACC.cur ? (EN ? ' ✓' : ' ✓') : '');
+    b.addEventListener('click', () => { sfx.click(); ACC.cur = x; accStore(); accLabel(); refreshTitle(); accOpen(); });
+    const e = document.createElement('button'); e.className = 'btn small'; e.textContent = '✏️';
+    e.addEventListener('click', () => { sfx.click(); accOpen(x); });
+    row.append(b, e); L.appendChild(row);
+  });
+  const AN = $('accAnims'); AN.innerHTML = '';
+  for (const [k, em, fr, en] of ACC_ANIMS) { const b = document.createElement('button'); b.className = 'btn small' + (k === ACCF.anim ? ' go' : ''); b.textContent = em + ' ' + (EN ? en : fr); b.addEventListener('click', () => { ACCF.name = $('accName').value; ACCF.anim = k; accOpen(ACCF.edit, true); }); AN.appendChild(b); }
+  const CO = $('accCols'); CO.innerHTML = '';
+  for (const c of ACC_COLS) { const b = document.createElement('button'); b.className = 'btn small'; b.style.cssText = 'width:42px;height:42px;padding:0;background:' + c + ';border:' + (c === ACCF.col ? '4px solid #3a2a20' : '4px solid transparent'); b.addEventListener('click', () => { ACCF.name = $('accName').value; ACCF.col = c; accOpen(ACCF.edit, true); }); CO.appendChild(b); }
+  $('pAcc').hidden = false;
+}
+$('accOk').addEventListener('click', () => {
+  const name = $('accName').value.trim().replace(/\s+/g, ' ').slice(0, 12);
+  if (!name) { $('accName').focus(); toast(EN ? 'Write your first name 🙂' : 'Écris ton prénom 🙂'); return; }
+  sfx.click();
+  if (ACCF.edit) Object.assign(ACCF.edit, { name, anim: ACCF.anim, col: ACCF.col });
+  else { const a = { id: Math.random().toString(36).slice(2, 10), name, anim: ACCF.anim, col: ACCF.col }; ACC.list.push(a); ACC.cur = a; }
+  ACCF.adding = false; accStore(); accLabel(); refreshTitle(); duoHello(); $('pAcc').hidden = true;
+  toast((EN ? 'Hello ' : 'Bonjour ') + name + ' ' + accAnim(ACCF.anim)[1]);
+});
+$('accNew').addEventListener('click', () => { sfx.click(); ACCF.adding = true; accOpen(); });
+$('accClose').addEventListener('click', () => { ACCF.adding = false; });
+$('bAccT').addEventListener('click', () => { sfx.init(); if (G.state === 'play') return; ACCF.adding = false; accOpen(); });
+accLabel();
+// Au tout premier lancement, on crée son compte
+if (!ACC.list.length) setTimeout(() => { if (G.state === 'title' && !ACC.list.length) accOpen(); }, 1500);
+
+const DUO = { peer: null, conn: null, code: '', host: false, friend: null, model: null, tgt: null, last: 0, sendT: 0, syncT: 0, sent: '', phase: 0, pending: false, wasPlay: false };
+const DUO_LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const duoId = code => 'oursmalin-v1-' + code;
+const duoMsg = t => { $('duoState').textContent = t; };
+const duoOn = () => !!(DUO.conn && DUO.conn.open && DUO.friend);
+function duoLoadLib() {
+  if (window.Peer) return Promise.resolve();
+  return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => ko(new Error('peerjs')); document.head.appendChild(s); });
+}
+function duoPanel() {
+  const a = ACC.cur, on = duoOn();
+  $('duoTitle').textContent = EN ? '👫 Play together' : '👫 Jouer à deux';
+  $('duoAcc').textContent = a ? (EN ? 'You play as ' : 'Tu joues : ') + accAnim(a.anim)[1] + ' ' + a.name : (EN ? 'Create your account first.' : 'Crée d\'abord ton compte.');
+  $('duoHost').textContent = EN ? '🎲 Create a game' : '🎲 Créer une partie';
+  $('duoCode').placeholder = EN ? 'CODE' : 'CODE'; $('duoJoin').textContent = EN ? 'Join' : 'Rejoindre';
+  $('duoGo').textContent = (EN ? '🐾 Go to ' : '🐾 Aller vers ') + (DUO.friend ? DUO.friend.name : '');
+  $('duoWave').textContent = EN ? '👋 Say hi' : '👋 Faire coucou';
+  $('duoStop').textContent = EN ? 'Stop playing together' : 'Arrêter de jouer à deux';
+  $('duoClose').textContent = EN ? 'Close' : 'Fermer';
+  $('duoHelp').textContent = EN ? 'One player creates a game and gives the 4-letter code. The other types it and taps Join. You each play on your own screen, in the same world, and the adventure moves forward for both of you. You need internet.' : 'Un joueur crée une partie et donne le code de 4 lettres. L\'autre le tape et touche Rejoindre. Chacun joue sur son écran, dans le même monde, et l\'aventure avance pour vous deux. Il faut internet.';
+  $('duoMain').hidden = !!DUO.peer; $('duoIn').hidden = !on; $('duoStop').hidden = !DUO.peer;
+  $('duoGo').hidden = !on || G.state !== 'play';
+}
+function duoOpen() { if (!ACC.cur) { accOpen(); return; } if (G.state === 'play') openPanel('pDuo'); else $('pDuo').hidden = false; duoPanel(); }
+$('bDuoT').addEventListener('click', () => { sfx.init(); sfx.click(); duoOpen(); });
+$('bDuoP').addEventListener('click', () => { duoOpen(); });
+$('duoHost').addEventListener('click', () => { sfx.click(); duoStart(true); });
+$('duoJoin').addEventListener('click', () => {
+  sfx.click(); const c = $('duoCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/I/g, '1');
+  if (c.length !== 4) { duoMsg(EN ? 'The code has 4 letters.' : 'Le code a 4 lettres.'); return; }
+  duoStart(false, c.replace(/0/g, 'O').replace(/1/g, 'I'));
+});
+$('duoStop').addEventListener('click', () => { sfx.click(); duoStop(); duoPanel(); });
+$('duoWave').addEventListener('click', () => { if (duoOn()) { DUO.conn.send({ t: 'w' }); toast(EN ? '👋 You said hi!' : '👋 Tu as fait coucou !'); } });
+$('duoGo').addEventListener('click', () => {
+  const d = DUO.tgt;
+  if (!d || G.state !== 'play') return;
+  if (P.mode !== 'walk' || G.talking || G.cine) { toast(EN ? 'Get down first, then try again.' : 'Descends d\'abord, puis réessaie.'); return; }
+  P.x = d.x + 2; P.z = d.z + 2; P.vx = P.vz = 0; P.y = walkY(P.x, P.z); snapCamera(); closePanels();
+  toast('🐾 ' + (EN ? 'Here you are next to ' : 'Te voilà à côté de ') + DUO.friend.name + ' !');
+});
+async function duoStart(host, code) {
+  duoStop(true);
+  if (!ACC.cur) { accOpen(); return; }
+  duoMsg(EN ? 'Connecting…' : 'Connexion…');
+  try { await duoLoadLib(); } catch (e) { duoMsg(EN ? 'You need internet to play together.' : 'Il faut internet pour jouer à deux.'); return; }
+  if (host) code = Array.from({ length: 4 }, () => DUO_LET[Math.floor(Math.random() * DUO_LET.length)]).join('');
+  DUO.code = code; DUO.host = host;
+  const peer = new Peer(host ? duoId(code) : duoId('j' + Math.random().toString(36).slice(2, 10)), window.__peerOpts || {});
+  DUO.peer = peer; duoPanel();
+  peer.on('open', () => {
+    if (DUO.peer !== peer) return;
+    if (host) duoMsg((EN ? 'Your code: ' : 'Ton code : ') + code + (EN ? ' — your friend types it on their device.' : ' — ton ami le tape sur son appareil.'));
+    else { duoMsg(EN ? 'Looking for the game…' : 'Je cherche la partie…'); duoUse(peer.connect(duoId(code), { reliable: true, serialization: 'json' })); }
+  });
+  peer.on('connection', c => {
+    if (duoOn()) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 600); }); return; }
+    duoUse(c);
+  });
+  peer.on('error', e => {
+    if (DUO.peer !== peer) return;
+    if (e.type === 'unavailable-id' && host) { duoStart(true); return; }
+    if (e.type === 'peer-unavailable') { duoMsg(EN ? 'No game with this code. Check the 4 letters.' : 'Pas de partie avec ce code. Vérifie les 4 lettres.'); duoStop(true, true); }
+    else if (!duoOn()) duoMsg(EN ? 'Connection problem. Try again.' : 'Problème de connexion. Réessaie.');
+  });
+}
+function duoStop(silent, keepMsg) {
+  const c = DUO.conn, p = DUO.peer;
+  DUO.conn = null; DUO.peer = null; DUO.friend = null; DUO.tgt = null; DUO.sent = '';
+  try { if (c) c.close(); } catch (e) {} try { if (p) p.destroy(); } catch (e) {}
+  duoHide(); if (!keepMsg) duoMsg(''); if (!silent) toast(EN ? 'You stopped playing together.' : 'Tu as arrêté de jouer à deux.');
+  duoPanel();
+}
+function duoHello() { if (DUO.conn && DUO.conn.open && ACC.cur) DUO.conn.send({ t: 'hi', name: ACC.cur.name, anim: ACC.cur.anim, col: ACC.cur.col, host: DUO.host }); }
+function duoUse(c) {
+  DUO.conn = c; DUO.sent = '';
+  c.on('open', () => { if (DUO.conn === c) duoHello(); });
+  c.on('data', d => { if (DUO.conn === c) duoData(d); });
+  c.on('close', () => {
+    if (DUO.conn !== c) return;
+    const n = DUO.friend && DUO.friend.name; DUO.conn = null; DUO.friend = null; DUO.tgt = null; duoHide();
+    if (n) toast('👋 ' + n + (EN ? ' left the game' : ' est parti'));
+    duoMsg(DUO.host && DUO.peer ? (EN ? 'Your code: ' : 'Ton code : ') + DUO.code : '');
+    if (!DUO.host) duoStop(true, true);
+    duoPanel();
+  });
+}
+function duoData(d) {
+  if (!d || typeof d !== 'object') return;
+  DUO.rx = DUO.rx || {}; DUO.rx[d.t] = (DUO.rx[d.t] || 0) + 1;
+  if (d.t === 'full') { duoMsg(EN ? 'This game already has 2 players.' : 'Cette partie a déjà 2 joueurs.'); duoStop(true, true); return; }
+  if (d.t === 'hi') {
+    const first = !DUO.friend;
+    DUO.friend = { name: String(d.name || '?').slice(0, 12), anim: accAnim(d.anim)[0], col: /^#[0-9a-f]{6}$/i.test(d.col) ? d.col : ACC_COLS[0] };
+    duoMsg((EN ? 'Connected with ' : 'Connecté avec ') + accAnim(DUO.friend.anim)[1] + ' ' + DUO.friend.name + ' !');
+    if (first) { toast('👫 ' + DUO.friend.name + (EN ? ' is playing with you!' : ' joue avec toi !')); if (!DUO.host) duoHello(); }
+    duoMakeModel(); DUO.sent = ''; duoPanel(); return;
+  }
+  if (!DUO.friend) return;
+  if (d.t === 'p') { if ([d.x, d.y, d.z, d.r, d.s].every(Number.isFinite)) { DUO.tgt = d; DUO.last = performance.now(); } return; }
+  if (d.t === 'w') { toast('👋 ' + DUO.friend.name + (EN ? ' says hi!' : ' te fait coucou !')); sfx.click(); return; }
+  if (d.t === 'need') { DUO.sent = ''; return; }
+  if (d.t === 's' && S && G.state === 'play' && d.s && typeof d.s === 'object') {
+    let ch = duoMerge(S, d.s);
+    if (!DUO.host && Number.isFinite(d.time) && Number.isFinite(d.day)) { if (d.day !== S.day) ch = true; S.day = d.day; S.time = d.time; }
+    if (ch) { DUO.pending = true; DUO.sent = ''; }
+  }
+}
+// L'aventure partagée : on garde toujours le plus avancé des deux (missions, objets, drapeaux).
+// Les pièces, l'énergie, le sac, les chapeaux et la place de chacun restent à chacun.
+const DUO_PERSO = new Set(['coins', 'energy', 'inv', 'pos', 'camper', 'wear', 'hats', '_t', 'time', 'day', 'baskets']);
+const DUO_PERSO_FLAGS = new Set(['disguise']);
+function duoShare() { const o = {}; for (const k in S) if (!DUO_PERSO.has(k)) o[k] = S[k]; return o; }
+function duoMerge(dst, src) {
+  let ch = false; const grp = new Set();
+  for (const k in src) if (k.endsWith('step') && Number.isFinite(src[k])) {
+    const p = k.slice(0, -4), qk = p + 'q', ck = p + 'cnt'; grp.add(k); grp.add(qk); grp.add(ck);
+    const a = [dst[qk] || 0, dst[k] || 0, dst[ck] || 0], b = [src[qk] || 0, src[k] || 0, src[ck] || 0];
+    if (b[0] > a[0] || (b[0] === a[0] && (b[1] > a[1] || (b[1] === a[1] && b[2] > a[2])))) { dst[qk] = b[0]; dst[k] = b[1]; dst[ck] = b[2]; ch = true; }
+  }
+  const val = (o, k, v, top) => {
+    const cur = o[k];
+    if (Number.isFinite(v)) { if (!Number.isFinite(cur) || v > cur) { o[k] = v; return true; } return false; }
+    if (typeof v === 'boolean' || typeof v === 'string') { if (cur === undefined || cur === null || (!cur && v)) { o[k] = v; return true; } return false; }
+    if (Array.isArray(v)) {
+      if (!Array.isArray(cur)) { o[k] = JSON.parse(JSON.stringify(v)); return true; }
+      let c = false; for (const x of v) if ((typeof x === 'number' || typeof x === 'string') && !cur.includes(x)) { cur.push(x); c = true; } return c;
+    }
+    if (v && typeof v === 'object') {
+      if (!cur || typeof cur !== 'object' || Array.isArray(cur)) { o[k] = JSON.parse(JSON.stringify(v)); return true; }
+      let c = false; for (const kk in v) { if (k === 'flags' && top && DUO_PERSO_FLAGS.has(kk)) continue; if (val(cur, kk, v[kk], false)) c = true; } return c;
+    }
+    return false;
+  };
+  for (const k in src) { if (DUO_PERSO.has(k) || grp.has(k)) continue; if (val(dst, k, src[k], true)) ch = true; }
+  return ch;
+}
+// Montre les changements de l'aventure sans déplacer le joueur
+function duoApply() {
+  const x = P.x, z = P.z, r = P.rot, cx = C.x, cz = C.z, cr = C.rot;
+  applyState();
+  P.x = x; P.z = z; P.rot = r; P.y = walkY(x, z); C.x = cx; C.z = cz; C.rot = cr; snapCamera();
+  saveGame(); toast(EN ? '✨ The adventure moved forward together!' : '✨ L\'aventure a avancé à deux !');
+}
+const DUO_MAKE = { ours: () => { const m = makeOscar(); recolor(m, { 0x5b3a2a: 0x8a5a3a, 0x40291e: 0x6a4228 }); return [m, 1.15]; }, oursb: () => [makePolarBear(), 0.75], castor: () => [makeBeaver(), 1.25], loutre: () => [makeOtter(), 1.3], renard: () => [makeFox(), 1.3], raton: () => [makeRaccoon(), 1.3], pingouin: () => [makePenguin({ scarf: 0xd84a3a }), 1.25], lapin: () => [makeRabbit(), 1.5] };
+function duoHide() { if (DUO.model) { scene.remove(DUO.model); DUO.model = null; } }
+function duoMakeModel() {
+  duoHide();
+  const f = DUO.friend; let m, sc;
+  try { [m, sc] = (DUO_MAKE[f.anim] || DUO_MAKE.ours)(); } catch (e) { [m, sc] = DUO_MAKE.ours(); }
+  m.scale.setScalar(sc); m.visible = false; scene.add(m); DUO.model = m;
+  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 72; const x = cv.getContext('2d');
+  x.font = '700 38px Fredoka, Nunito, sans-serif'; const w = Math.min(310, x.measureText(f.name).width + 44);
+  x.fillStyle = f.col; x.beginPath(); const L = (320 - w) / 2, R = 18; x.moveTo(L + R, 6); x.arcTo(L + w, 6, L + w, 66, R); x.arcTo(L + w, 66, L, 66, R); x.arcTo(L, 66, L, 6, R); x.arcTo(L, 6, L + w, 6, R); x.fill();
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(f.name, 160, 38);
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: false, transparent: true }));
+  sp.scale.set(3.2 / sc, 0.72 / sc, 1); sp.position.y = 3.3 / sc; sp.renderOrder = 6; m.add(sp);
+}
+function updateDuo(dt) {
+  const play = G.state === 'play';
+  if (!DUO.conn || !DUO.conn.open) { DUO.wasPlay = play; return; }
+  if (play && !DUO.wasPlay) DUO.conn.send({ t: 'need' });
+  DUO.wasPlay = play;
+  if (play) {
+    DUO.sendT -= dt;
+    if (DUO.sendT <= 0) { DUO.sendT = 0.1; DUO.conn.send({ t: 'p', x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), r: +P.rot.toFixed(3), s: +P.spd.toFixed(2) }); }
+    DUO.syncT -= dt;
+    if (DUO.syncT <= 0 && S && DUO.friend) { DUO.syncT = 2; const sh = duoShare(), js = JSON.stringify(sh); if (js !== DUO.sent) { DUO.sent = js; DUO.conn.send({ t: 's', s: sh, time: S.time, day: S.day }); } }
+    if (DUO.pending && P.mode === 'walk' && !G.talking && !G.cine && !G.paused) { DUO.pending = false; duoApply(); }
+  }
+  const m = DUO.model, d = DUO.tgt;
+  if (!m) return;
+  m.visible = !!d && play && performance.now() - DUO.last < 5000;
+  if (!m.visible) return;
+  const k = 1 - Math.exp(-dt * 10), t = new V3(d.x, d.y, d.z);
+  if (m.position.distanceTo(t) > 40) m.position.copy(t); else m.position.lerp(t, k);
+  let dr = d.r - m.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); m.rotation.y += dr * k;
+  DUO.phase += dt * d.s * 2.2;
+  const rig = m.userData.rig; if (rig && rig.armL && rig.body) animRig(m, DUO.phase, clamp(d.s / 5, 0, 1), dt);
+}
 $('oSfx').addEventListener('click', () => { OPT.sfx = !OPT.sfx; saveOpts(); sfx.setVol(); optLabel(); });
 $('oQual').addEventListener('click', () => { OPT.quality = (OPT.quality + 1) % 3; saveOpts(); applyQuality(); optLabel(); });
 $('bOpt').addEventListener('click', () => { optLabel(); openPanel('pOpt'); });
@@ -9474,7 +9757,7 @@ function saveGame() {
   S.baskets = baskets.map(b => b.takenDay);
   S._t = Date.now(); const json = JSON.stringify(S);
   try { localStorage.setItem(SAVE_KEY, json); } catch (e) {}
-  cloudWrite(json);
+  if (SAVE_KEY === 'ours-malin-2') cloudWrite(json);
 }
 // Quand on quitte la page ou qu'on change d'onglet, on sauvegarde tout de suite
 function saveNow() { if (G.state !== 'play') return; saveGame(); if (CLOUD.pending) cloudWrite(CLOUD.pending, true); }
@@ -9734,6 +10017,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (OPT.quality === 0 && !window.__noAdapt) { if (dt > 0.03) slowAcc += dt; else slowAcc = Math.max(0, slowAcc - dt * 0.3); if (slowAcc > 2.5 && dpr > 0.6) { dpr = Math.max(0.6, dpr - 0.2); slowAcc = 0; resize(); } }
   step(dt);
+  updateDuo(dt);
   if (window.__cam) window.__cam(camera);
   ptMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   renderer.render(scene, camera);
@@ -9779,7 +10063,7 @@ applyState();
 applyQuality();
 refreshTitle();
 requestAnimationFrame(frame);
-window.__ours = { IQ, iStep, iceEvent, refreshBanquise, ICE, ILAND, IVILLAGE, IMOUNT, ICAVE, IISLE, IBRIDGE, IHOLES, IPUPS, IBLOCKS, IFLAGS, IICICLES, iceY, startIceTrip, RPAD, RMETAL, RVENTS, RQ, rStep, marsEvent, refreshMars, RLAND, RVILLAGE, ROLY, RDUNES, RPANELS, RWHEELS, RPLANTERS, RHONEY, RGARAGE, RSERRE, MARS, marsY, startMarsLaunch, startBlackHole, DQ, dStep, dessinEvent, refreshDessin, DLAND, DPLAZA, DCASTLE, DSTAIR, DPLAT, DISLE, DBRIDGE, DPOOL, DSCRIB, DVILLAGE, DHIDE, DLOST, DCRAY, DRAW, dessinY, DCOL, startWhiteHole, INTER, waterDepth, pathDist, get S() { return S; }, P, C, G, NPCS, BABIES, TH: treehouses, step: (n, d) => { for (let i = 0; i < n; i++) step(d); }, start: startGame, questEvent, advance, talkTo, takeOff, enterCamper, keys, IN, setDisguise, nextLine, QUESTS, enterHome, leaveHome, HOME, POI, groundY, scene, renderer, camera, liftData, boardLift, ANIMALS, MQ, SHIP, refreshMoon, ptMesh, pts, mountains, KQ, kStep, skyEvent, KLAND, KVILLAGE, KMILLS, KBLADES, KPADS, kOrbs, KISLETS, KBRIDGES, KL, KSKY, startBalloon, refreshCloud, cloudY, CQ, cStep, seaEvent, SCAMP, SVILLAGE, SPEARLS, STRASH, STRAIL, SWRECKP, SBALL, SRESIN, DENT_SPOT, SCAVE, SL, startDive, refreshSea, seaY, SEA, OSAY, squirrels, perched, geese, swans, duckFam, FQ, FSPOTS, FCAMP, FMOTHER, FPARTS, FLANTERNS, FOREST, FL, SEED_SPOT, startCrash, refreshForest, forestEvent, fStep, forestY, MCRYSTALS, MICE, MSCOPES, MCAMP, startLaunch, HOUSES, PL, BT, planeRings, PONTOONS, pontoonEnd, rocketParts, treeCover, SIDEQ, CHICKENS, WX, startRain, sideFollowers, refreshSide, startSki, stopSki, startSlalom, slalomGates, give, get act() { return actNow && actNow.label(); } };
+window.__ours = { IQ, iStep, iceEvent, refreshBanquise, ICE, ILAND, IVILLAGE, IMOUNT, ICAVE, IISLE, IBRIDGE, IHOLES, IPUPS, IBLOCKS, IFLAGS, IICICLES, iceY, startIceTrip, RPAD, RMETAL, RVENTS, RQ, rStep, marsEvent, refreshMars, RLAND, RVILLAGE, ROLY, RDUNES, RPANELS, RWHEELS, RPLANTERS, RHONEY, RGARAGE, RSERRE, MARS, marsY, startMarsLaunch, startBlackHole, DQ, dStep, dessinEvent, refreshDessin, DLAND, DPLAZA, DCASTLE, DSTAIR, DPLAT, DISLE, DBRIDGE, DPOOL, DSCRIB, DVILLAGE, DHIDE, DLOST, DCRAY, DRAW, dessinY, DCOL, startWhiteHole, INTER, waterDepth, pathDist, get S() { return S; }, P, C, G, NPCS, BABIES, TH: treehouses, step: (n, d) => { for (let i = 0; i < n; i++) step(d); }, start: startGame, questEvent, advance, talkTo, takeOff, enterCamper, keys, IN, setDisguise, nextLine, QUESTS, enterHome, leaveHome, HOME, POI, groundY, scene, renderer, camera, liftData, boardLift, ANIMALS, MQ, SHIP, refreshMoon, ptMesh, pts, mountains, KQ, kStep, skyEvent, KLAND, KVILLAGE, KMILLS, KBLADES, KPADS, kOrbs, KISLETS, KBRIDGES, KL, KSKY, startBalloon, refreshCloud, cloudY, CQ, cStep, seaEvent, SCAMP, SVILLAGE, SPEARLS, STRASH, STRAIL, SWRECKP, SBALL, SRESIN, DENT_SPOT, SCAVE, SL, startDive, refreshSea, seaY, SEA, OSAY, squirrels, perched, geese, swans, duckFam, FQ, FSPOTS, FCAMP, FMOTHER, FPARTS, FLANTERNS, FOREST, FL, SEED_SPOT, startCrash, refreshForest, forestEvent, fStep, forestY, MCRYSTALS, MICE, MSCOPES, MCAMP, startLaunch, HOUSES, PL, BT, planeRings, PONTOONS, pontoonEnd, rocketParts, treeCover, SIDEQ, CHICKENS, WX, startRain, sideFollowers, refreshSide, startSki, stopSki, startSlalom, slalomGates, give, get DUO() { return DUO; }, get ACC() { return ACC; }, get act() { return actNow && actNow.label(); } };
 
 })();
 </script>
