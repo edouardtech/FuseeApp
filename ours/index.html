@@ -1450,7 +1450,7 @@ function updateHomeShelf() {
 // Les boules et les membres de chaque partie du corps sont fondus en une seule forme douce,
 // comme de la pâte à modeler (champ de distance + « surface nets »). Les yeux, les nez brillants,
 // les chapeaux et les petits détails restent à part.
-const sculptMat = new T.MeshToonMaterial({ vertexColors: true, gradientMap: toonGrad });
+const sculptMat = new T.MeshLambertMaterial({ vertexColors: true });
 const sculptCache = new Map();
 function sculptPrims(group) {
   const prims = [], used = [];
@@ -1573,14 +1573,14 @@ function blobGeo(balls, res) {
 // Style « low poly » : chaque petit triangle a sa propre couleur et sa lumière, comme une pierre taillée
 function facetGeo(g) {
   const n = g.toNonIndexed(), c = n.attributes.color;
-  if (c) for (let i = 0; i < c.count; i += 3) for (let k = 0; k < 3; k++) { const v = (c.getComponent(i, k) + c.getComponent(i + 1, k) + c.getComponent(i + 2, k)) / 3; c.setComponent(i, k, v); c.setComponent(i + 1, k, v); c.setComponent(i + 2, k, v); }
+  if (c) { const A = c.array; for (let i = 0; i < A.length; i += 9) for (let k = 0; k < 3; k++) { const v = (A[i + k] + A[i + 3 + k] + A[i + 6 + k]) / 3; A[i + k] = A[i + 3 + k] = A[i + 6 + k] = v; } }
   n.deleteAttribute('normal'); n.computeVertexNormals(); n.computeBoundingSphere();
   return n;
 }
 function sculptGroup(group) {
   const { prims, used } = sculptPrims(group);
   if (prims.length < 2 && !(prims.length === 1 && prims[0].box)) return;
-  const geo = sculptGeo(prims, { res: 24, facet: true });
+  const geo = sculptGeo(prims, { res: 16, facet: true });
   for (const m of used) group.remove(m);
   const sm = new T.Mesh(geo, sculptMat); sm.castShadow = true; sm.userData.sculpt = 1; group.add(sm);
   // Les yeux et leurs reflets ressortent bien de la nouvelle forme
@@ -10063,7 +10063,7 @@ applyState();
 applyQuality();
 refreshTitle();
 requestAnimationFrame(frame);
-window.__ours = { IQ, iStep, iceEvent, refreshBanquise, ICE, ILAND, IVILLAGE, IMOUNT, ICAVE, IISLE, IBRIDGE, IHOLES, IPUPS, IBLOCKS, IFLAGS, IICICLES, iceY, startIceTrip, RPAD, RMETAL, RVENTS, RQ, rStep, marsEvent, refreshMars, RLAND, RVILLAGE, ROLY, RDUNES, RPANELS, RWHEELS, RPLANTERS, RHONEY, RGARAGE, RSERRE, MARS, marsY, startMarsLaunch, startBlackHole, DQ, dStep, dessinEvent, refreshDessin, DLAND, DPLAZA, DCASTLE, DSTAIR, DPLAT, DISLE, DBRIDGE, DPOOL, DSCRIB, DVILLAGE, DHIDE, DLOST, DCRAY, DRAW, dessinY, DCOL, startWhiteHole, INTER, waterDepth, pathDist, get S() { return S; }, P, C, G, NPCS, BABIES, TH: treehouses, step: (n, d) => { for (let i = 0; i < n; i++) step(d); }, start: startGame, questEvent, advance, talkTo, takeOff, enterCamper, keys, IN, setDisguise, nextLine, QUESTS, enterHome, leaveHome, HOME, POI, groundY, scene, renderer, camera, liftData, boardLift, ANIMALS, MQ, SHIP, refreshMoon, ptMesh, pts, mountains, KQ, kStep, skyEvent, KLAND, KVILLAGE, KMILLS, KBLADES, KPADS, kOrbs, KISLETS, KBRIDGES, KL, KSKY, startBalloon, refreshCloud, cloudY, CQ, cStep, seaEvent, SCAMP, SVILLAGE, SPEARLS, STRASH, STRAIL, SWRECKP, SBALL, SRESIN, DENT_SPOT, SCAVE, SL, startDive, refreshSea, seaY, SEA, OSAY, squirrels, perched, geese, swans, duckFam, FQ, FSPOTS, FCAMP, FMOTHER, FPARTS, FLANTERNS, FOREST, FL, SEED_SPOT, startCrash, refreshForest, forestEvent, fStep, forestY, MCRYSTALS, MICE, MSCOPES, MCAMP, startLaunch, HOUSES, PL, BT, planeRings, PONTOONS, pontoonEnd, rocketParts, treeCover, SIDEQ, CHICKENS, WX, startRain, sideFollowers, refreshSide, startSki, stopSki, startSlalom, slalomGates, give, get DUO() { return DUO; }, get ACC() { return ACC; }, get act() { return actNow && actNow.label(); } };
+window.__ours = { IQ, iStep, iceEvent, refreshBanquise, ICE, ILAND, IVILLAGE, IMOUNT, ICAVE, IISLE, IBRIDGE, IHOLES, IPUPS, IBLOCKS, IFLAGS, IICICLES, iceY, startIceTrip, RPAD, RMETAL, RVENTS, RQ, rStep, marsEvent, refreshMars, RLAND, RVILLAGE, ROLY, RDUNES, RPANELS, RWHEELS, RPLANTERS, RHONEY, RGARAGE, RSERRE, MARS, marsY, startMarsLaunch, startBlackHole, DQ, dStep, dessinEvent, refreshDessin, DLAND, DPLAZA, DCASTLE, DSTAIR, DPLAT, DISLE, DBRIDGE, DPOOL, DSCRIB, DVILLAGE, DHIDE, DLOST, DCRAY, DRAW, dessinY, DCOL, startWhiteHole, INTER, waterDepth, pathDist, get S() { return S; }, P, C, G, NPCS, BABIES, TH: treehouses, step: (n, d) => { for (let i = 0; i < n; i++) step(d); }, start: startGame, questEvent, advance, talkTo, takeOff, enterCamper, keys, IN, setDisguise, nextLine, QUESTS, enterHome, leaveHome, HOME, POI, groundY, scene, renderer, camera, liftData, boardLift, ANIMALS, MQ, SHIP, refreshMoon, ptMesh, pts, mountains, KQ, kStep, skyEvent, KLAND, KVILLAGE, KMILLS, KBLADES, KPADS, kOrbs, KISLETS, KBRIDGES, KL, KSKY, startBalloon, refreshCloud, cloudY, CQ, cStep, seaEvent, SCAMP, SVILLAGE, SPEARLS, STRASH, STRAIL, SWRECKP, SBALL, SRESIN, DENT_SPOT, SCAVE, SL, startDive, refreshSea, seaY, SEA, OSAY, squirrels, perched, geese, swans, duckFam, FQ, FSPOTS, FCAMP, FMOTHER, FPARTS, FLANTERNS, FOREST, FL, SEED_SPOT, startCrash, refreshForest, forestEvent, fStep, forestY, MCRYSTALS, MICE, MSCOPES, MCAMP, startLaunch, HOUSES, PL, BT, planeRings, PONTOONS, pontoonEnd, rocketParts, treeCover, SIDEQ, CHICKENS, WX, startRain, sideFollowers, refreshSide, startSki, stopSki, startSlalom, slalomGates, give, get DUO() { return DUO; }, duoShare: () => duoShare(), get ACC() { return ACC; }, get act() { return actNow && actNow.label(); } };
 
 })();
 </script>
