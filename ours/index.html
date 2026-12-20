@@ -237,12 +237,15 @@ body { background: #2f6a3c; color: var(--ink); font-family: var(--ui); overflow:
   <h2 id="accTitle"></h2>
   <div id="accList"></div>
   <div id="accForm">
-    <input id="accName" maxlength="12" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:2px solid #e3d3bd;font:700 18px var(--ui);margin:6px 0">
+    <input id="accName" maxlength="12" autocomplete="username" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:2px solid #e3d3bd;font:700 18px var(--ui);margin:6px 0">
+    <input id="accPass" type="password" maxlength="40" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:2px solid #e3d3bd;font:700 18px var(--ui);margin:0 0 6px">
+    <p id="accHint" style="font-size:14px;font-weight:700;margin:2px 0 6px;line-height:1.35;opacity:.85"></p>
     <div id="accAnimLbl" style="font-weight:800;margin:8px 0 4px"></div>
     <div class="row" id="accAnims" style="gap:6px"></div>
     <div id="accColLbl" style="font-weight:800;margin:10px 0 4px"></div>
     <div class="row" id="accCols" style="gap:8px"></div>
     <button class="btn go" id="accOk" style="margin-top:12px"></button>
+    <button class="btn" id="accSwitch"></button>
   </div>
   <button class="btn" id="accNew"></button>
   <button class="btn" data-close style="margin-top:6px" id="accClose"></button>
@@ -9518,23 +9521,85 @@ const ACC_COLS = ['#e8783a', '#3a8ad8', '#3aa860', '#d84a8a', '#8a5ad8', '#e0b02
 const accAnim = k => ACC_ANIMS.find(a => a[0] === k) || ACC_ANIMS[0];
 const ACCF = { anim: 'ours', col: ACC_COLS[0], edit: null };
 function accLabel() { const a = ACC.cur; $('bAccT').textContent = a ? accAnim(a.anim)[1] + ' ' + a.name + ' · ' + (EN ? 'change' : 'changer') : (EN ? '👤 Create my account' : '👤 Créer mon compte'); }
-function accOpen(edit, keep) {
+// ---- Comptes en ligne (Firebase) : un prénom + un mot de passe pour retrouver sa partie sur tous ses appareils ----
+const FB_CFG = { apiKey: 'AIzaSyCM2T1RNVvGziD4r3JWg78WAlAnS6JrJQ0', authDomain: 'ours-malin.firebaseapp.com', projectId: 'ours-malin', storageBucket: 'ours-malin.firebasestorage.app', messagingSenderId: '542753650753', appId: '1:542753650753:web:d75405374dc62a982f6ec0' };
+const FB = { ready: null, auth: null, db: null, lastPush: 0, dirty: false };
+function fbLoad() {
+  if (FB.ready) return FB.ready;
+  const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const load = f => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = base + f; s.onload = ok; s.onerror = () => ko(Object.assign(new Error('net'), { code: 'auth/network-request-failed' })); document.head.appendChild(s); });
+  FB.ready = load('firebase-app-compat.js').then(() => Promise.all([load('firebase-auth-compat.js'), load('firebase-firestore-compat.js')])).then(() => {
+    if (!firebase.apps.length) firebase.initializeApp(FB_CFG);
+    FB.auth = firebase.auth(); FB.db = firebase.firestore();
+    return new Promise(ok => { const off = FB.auth.onAuthStateChanged(() => { off(); ok(FB); }); });
+  });
+  FB.ready.catch(() => { FB.ready = null; });
+  return FB.ready;
+}
+// Le prénom sert d'identifiant : « Léo » devient leo@oursmalin.jeu (une fausse adresse, juste pour Firebase)
+const fbLogin = name => (name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'joueur');
+const fbEmail = login => login + '@oursmalin.jeu';
+const fbDoc = uid => FB.db.collection('joueurs').doc(uid);
+function fbErr(e) {
+  const c = e && e.code, M = {
+    'auth/email-already-in-use': ['Ce prénom est déjà pris par un autre joueur. Ajoute un chiffre, par exemple Leo2.', 'This name is already taken. Add a number, like Leo2.'],
+    'auth/invalid-credential': ['Prénom ou mot de passe incorrect.', 'Wrong name or password.'],
+    'auth/invalid-login-credentials': ['Prénom ou mot de passe incorrect.', 'Wrong name or password.'],
+    'auth/wrong-password': ['Mot de passe incorrect.', 'Wrong password.'],
+    'auth/user-not-found': ['Aucun compte avec ce prénom. Vérifie, ou crée ton compte.', 'No account with this name.'],
+    'auth/weak-password': ['Le mot de passe doit avoir au moins 6 lettres ou chiffres.', 'The password needs at least 6 characters.'],
+    'auth/network-request-failed': ['Il faut internet pour ça.', 'You need internet for this.'],
+    'auth/too-many-requests': ['Trop d\'essais. Attends un peu et réessaie.', 'Too many tries. Wait a little.'],
+    'auth/configuration-not-found': ['Les comptes ne sont pas encore activés dans Firebase (Authentication).', 'Accounts are not enabled in Firebase yet.'],
+    'auth/operation-not-allowed': ['Les comptes ne sont pas encore activés dans Firebase (E-mail/Mot de passe).', 'Accounts are not enabled in Firebase yet.'],
+    'permission-denied': ['La boîte à sauvegardes refuse (règles Firestore à vérifier).', 'Saving was refused (check Firestore rules).'] }[c];
+  return M ? M[EN ? 1 : 0] : (EN ? 'Problem: ' : 'Problème : ') + (c || (e && e.message) || '?');
+}
+// Envoie la partie du compte connecté dans la boîte en ligne (au plus toutes les 15 secondes)
+function fbPush(force) {
+  const a = ACC.cur; if (!a || !a.uid) return;
+  if (!force && Date.now() - FB.lastPush < 15000) { FB.dirty = true; return; }
+  FB.lastPush = Date.now(); FB.dirty = false;
+  let save = null; try { save = localStorage.getItem(SAVE_KEY); } catch (e) {}
+  fbLoad().then(fb => { const u = fb.auth.currentUser; if (!u || u.uid !== a.uid) return; return fbDoc(a.uid).set({ name: a.name, login: a.login || fbLogin(a.name), anim: a.anim, col: a.col, save: save || '', t: Date.now() }); }).catch(() => { FB.dirty = true; });
+}
+setInterval(() => { if (FB.dirty) fbPush(true); }, 20000);
+// Récupère la partie en ligne ; la plus récente gagne
+async function fbPull(a) {
+  const snap = await fbDoc(a.uid).get(); const d = snap.exists ? snap.data() : null;
+  if (!d) return null;
+  if (d.anim) a.anim = d.anim; if (d.col) a.col = d.col; if (d.name) a.name = d.name;
+  let local = null; try { local = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  let cloud = null; try { cloud = d.save ? JSON.parse(d.save) : null; } catch (e) {}
+  if (cloud && (!local || (cloud._t || 0) > (local._t || 0))) { try { localStorage.setItem(SAVE_KEY, d.save); } catch (e) {} }
+  return d;
+}
+function accOpen(edit, keep, mode) {
   ACCF.edit = edit || null; const a = edit || {};
-  if (!keep) { ACCF.anim = a.anim || 'ours'; ACCF.col = a.col || ACC_COLS[ACC.list.length % ACC_COLS.length]; ACCF.name = a.name || ''; }
-  $('accTitle').textContent = !ACC.list.length ? (EN ? '👤 Create your account' : '👤 Crée ton compte') : edit ? (EN ? '✏️ My account' : '✏️ Mon compte') : (EN ? '👤 Accounts on this device' : '👤 Les comptes de cet appareil');
+  if (!keep) { ACCF.anim = a.anim || 'ours'; ACCF.col = a.col || ACC_COLS[ACC.list.length % ACC_COLS.length]; ACCF.name = a.name || ''; ACCF.mode = mode || (edit ? 'edit' : 'new'); }
+  const M = ACCF.mode, showForm = !ACC.list.length || !!edit || ACCF.adding || M === 'login';
+  $('accTitle').textContent = M === 'login' ? (EN ? '🔑 Log in' : '🔑 Connecte-toi') : edit ? (EN ? '✏️ My account' : '✏️ Mon compte') : showForm ? (EN ? '👤 Create your account' : '👤 Crée ton compte') : (EN ? '👤 Accounts on this device' : '👤 Les comptes de cet appareil');
   $('accName').placeholder = EN ? 'Your first name' : 'Ton prénom'; $('accName').value = ACCF.name || '';
+  $('accPass').placeholder = M === 'login' ? (EN ? 'Your password' : 'Ton mot de passe') : (EN ? 'Choose a password (6 or more)' : 'Choisis un mot de passe (6 ou plus)'); $('accPass').value = '';
+  $('accPass').hidden = M === 'edit' && !!a.uid;
+  $('accHint').textContent = M === 'login' ? (EN ? 'Type the first name and password of your account. Your game comes back on this device.' : 'Tape le prénom et le mot de passe de ton compte. Ta partie revient sur cet appareil.')
+    : M === 'edit' ? (a.uid ? (EN ? '☁️ Your game is saved online.' : '☁️ Ta partie est sauvegardée en ligne.') : (EN ? 'Add a password to find your account on your other devices.' : 'Ajoute un mot de passe pour retrouver ton compte sur tes autres appareils.'))
+    : (EN ? 'With your password, you find your account and your game on all your devices.' : 'Avec ton mot de passe, tu retrouves ton compte et ta partie sur tous tes appareils.');
+  for (const id of ['accAnimLbl', 'accAnims', 'accColLbl', 'accCols']) $(id).hidden = M === 'login';
   $('accAnimLbl').textContent = EN ? 'Your animal (what your friend sees):' : 'Ton animal (celui que ton ami voit) :';
   $('accColLbl').textContent = EN ? 'Your colour:' : 'Ta couleur :';
-  $('accOk').textContent = edit ? (EN ? 'Save' : 'Enregistrer') : (EN ? 'Create my account' : 'Créer mon compte');
+  $('accOk').textContent = M === 'login' ? (EN ? 'Log in' : 'Me connecter') : edit ? (EN ? 'Save' : 'Enregistrer') : (EN ? 'Create my account' : 'Créer mon compte');
+  $('accSwitch').textContent = M === 'login' ? (EN ? '✨ I don\'t have an account yet' : '✨ Je n\'ai pas encore de compte') : (EN ? '🔑 I already have an account' : '🔑 J\'ai déjà un compte');
+  $('accSwitch').hidden = M === 'edit';
   $('accNew').textContent = EN ? '➕ New account' : '➕ Nouveau compte';
   $('accClose').textContent = EN ? 'Close' : 'Fermer';
-  const showForm = !ACC.list.length || !!edit || ACCF.adding;
   $('accForm').hidden = !showForm; $('accNew').hidden = showForm; $('accClose').hidden = !ACC.list.length;
+  $('accOk').disabled = false;
   const L = $('accList'); L.innerHTML = '';
   if (!showForm) ACC.list.forEach(x => {
     const row = document.createElement('div'); row.className = 'row'; row.style.marginBottom = '6px';
     const b = document.createElement('button'); b.className = 'btn' + (x === ACC.cur ? ' go' : ''); b.style.flex = '1 1 160px';
-    b.textContent = accAnim(x.anim)[1] + ' ' + x.name + (x === ACC.cur ? (EN ? ' ✓' : ' ✓') : '');
+    b.textContent = accAnim(x.anim)[1] + ' ' + x.name + (x.uid ? ' ☁️' : '') + (x === ACC.cur ? ' ✓' : '');
     b.addEventListener('click', () => { sfx.click(); ACC.cur = x; accStore(); accLabel(); refreshTitle(); accOpen(); });
     const e = document.createElement('button'); e.className = 'btn small'; e.textContent = '✏️';
     e.addEventListener('click', () => { sfx.click(); accOpen(x); });
@@ -9546,16 +9611,52 @@ function accOpen(edit, keep) {
   for (const c of ACC_COLS) { const b = document.createElement('button'); b.className = 'btn small'; b.style.cssText = 'width:42px;height:42px;padding:0;background:' + c + ';border:' + (c === ACCF.col ? '4px solid #3a2a20' : '4px solid transparent'); b.addEventListener('click', () => { ACCF.name = $('accName').value; ACCF.col = c; accOpen(ACCF.edit, true); }); CO.appendChild(b); }
   $('pAcc').hidden = false;
 }
-$('accOk').addEventListener('click', () => {
-  const name = $('accName').value.trim().replace(/\s+/g, ' ').slice(0, 12);
-  if (!name) { $('accName').focus(); toast(EN ? 'Write your first name 🙂' : 'Écris ton prénom 🙂'); return; }
-  sfx.click();
-  if (ACCF.edit) Object.assign(ACCF.edit, { name, anim: ACCF.anim, col: ACCF.col });
-  else { const a = { id: Math.random().toString(36).slice(2, 10), name, anim: ACCF.anim, col: ACCF.col }; ACC.list.push(a); ACC.cur = a; }
+$('accSwitch').addEventListener('click', () => { sfx.click(); ACCF.name = $('accName').value; ACCF.mode = ACCF.mode === 'login' ? 'new' : 'login'; ACCF.adding = true; accOpen(null, true); });
+function accDone(a, msg) {
   ACCF.adding = false; accStore(); accLabel(); refreshTitle(); duoHello(); $('pAcc').hidden = true;
-  toast((EN ? 'Hello ' : 'Bonjour ') + name + ' ' + accAnim(ACCF.anim)[1]);
+  toast(msg || ((EN ? 'Hello ' : 'Bonjour ') + a.name + ' ' + accAnim(a.anim)[1]));
+}
+$('accOk').addEventListener('click', async () => {
+  const name = $('accName').value.trim().replace(/\s+/g, ' ').slice(0, 12), pass = $('accPass').value, M = ACCF.mode;
+  const hint = t => { $('accHint').textContent = t; };
+  if (!name) { $('accName').focus(); hint(EN ? 'Write your first name 🙂' : 'Écris ton prénom 🙂'); return; }
+  sfx.click();
+  if (M === 'login') {
+    if (!pass) { $('accPass').focus(); hint(EN ? 'Type your password.' : 'Tape ton mot de passe.'); return; }
+    $('accOk').disabled = true; hint(EN ? 'Logging in…' : 'Connexion…');
+    try {
+      const fb = await fbLoad(), login = fbLogin(name), cred = await fb.auth.signInWithEmailAndPassword(fbEmail(login), pass), uid = cred.user.uid;
+      let a = ACC.list.find(x => x.uid === uid);
+      if (!a) { a = { id: 'u' + uid.slice(0, 12).toLowerCase(), name, login, anim: 'ours', col: ACC_COLS[0], uid }; ACC.list.push(a); }
+      ACC.cur = a; accStore();
+      await fbPull(a);
+      accDone(a, (EN ? '☁️ Welcome back ' : '☁️ Content de te revoir ') + a.name + ' ' + accAnim(a.anim)[1]);
+    } catch (e) { $('accOk').disabled = false; hint(fbErr(e)); }
+    return;
+  }
+  if (M === 'edit') {
+    const a = ACCF.edit; Object.assign(a, { name, anim: ACCF.anim, col: ACCF.col });
+    if (!a.uid && pass) {
+      if (pass.length < 6) { hint(fbErr({ code: 'auth/weak-password' })); return; }
+      $('accOk').disabled = true; hint(EN ? 'Creating your online account…' : 'Je crée ton compte en ligne…');
+      try { const fb = await fbLoad(), login = fbLogin(name), cred = await fb.auth.createUserWithEmailAndPassword(fbEmail(login), pass); a.uid = cred.user.uid; a.login = login; ACC.cur = a; accStore(); fbPush(true); accDone(a, EN ? '☁️ Your account is now saved online!' : '☁️ Ton compte est maintenant sauvegardé en ligne !'); }
+      catch (e) { $('accOk').disabled = false; hint(fbErr(e)); }
+      return;
+    }
+    accStore(); if (a.uid) fbPush(true); accDone(a); return;
+  }
+  // Nouveau compte : en ligne si possible, sinon seulement sur cet appareil
+  if (pass && pass.length < 6) { hint(fbErr({ code: 'auth/weak-password' })); return; }
+  const a = { id: Math.random().toString(36).slice(2, 10), name, anim: ACCF.anim, col: ACCF.col };
+  if (pass) {
+    $('accOk').disabled = true; hint(EN ? 'Creating your account…' : 'Je crée ton compte…');
+    try { const fb = await fbLoad(), login = fbLogin(name), cred = await fb.auth.createUserWithEmailAndPassword(fbEmail(login), pass); a.uid = cred.user.uid; a.login = login; }
+    catch (e) { $('accOk').disabled = false; hint(fbErr(e)); return; }
+  }
+  ACC.list.push(a); ACC.cur = a; accStore(); if (a.uid) fbPush(true);
+  accDone(a, a.uid ? (EN ? '☁️ Account created! Your game is saved online.' : '☁️ Compte créé ! Ta partie est sauvegardée en ligne.') : null);
 });
-$('accNew').addEventListener('click', () => { sfx.click(); ACCF.adding = true; accOpen(); });
+$('accNew').addEventListener('click', () => { sfx.click(); ACCF.adding = true; accOpen(null, false, 'new'); });
 $('accClose').addEventListener('click', () => { ACCF.adding = false; });
 $('bAccT').addEventListener('click', () => { sfx.init(); if (G.state === 'play') return; ACCF.adding = false; accOpen(); });
 accLabel();
@@ -9758,9 +9859,10 @@ function saveGame() {
   S._t = Date.now(); const json = JSON.stringify(S);
   try { localStorage.setItem(SAVE_KEY, json); } catch (e) {}
   if (SAVE_KEY === 'ours-malin-2') cloudWrite(json);
+  if (ACC.cur && ACC.cur.uid) fbPush(false);
 }
 // Quand on quitte la page ou qu'on change d'onglet, on sauvegarde tout de suite
-function saveNow() { if (G.state !== 'play') return; saveGame(); if (CLOUD.pending) cloudWrite(CLOUD.pending, true); }
+function saveNow() { if (G.state !== 'play') return; saveGame(); if (ACC.cur && ACC.cur.uid) fbPush(true); if (CLOUD.pending) cloudWrite(CLOUD.pending, true); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 addEventListener('pagehide', saveNow);
 function applyState() {
