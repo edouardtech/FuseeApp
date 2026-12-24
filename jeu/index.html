@@ -3263,7 +3263,7 @@ requestAnimationFrame(frame);
   if (!standalone && /^https?:$/.test(location.protocol)) {
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; });
     b.hidden = false;
-    if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    if ('serviceWorker' in navigator) { if (navigator.serviceWorker.controller) { let r = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!r) { r = true; location.reload(); } }); } addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(g => g.update()).catch(() => {})); }
   }
   b.addEventListener('click', async () => {
     if (ask) { ask.prompt(); const r = await ask.userChoice; if (r.outcome === 'accepted') b.hidden = true; ask = null; return; }

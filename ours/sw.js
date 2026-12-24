@@ -1,7 +1,7 @@
 // Garde le jeu dans le téléphone pour pouvoir jouer sans wifi.
 // Avec internet, la page du jeu vient toujours d'internet : tout le monde a la dernière version.
 // Change VERSION à chaque nouvelle version du jeu.
-const VERSION = 'ours-malin-2026-12-24e';
+const VERSION = 'ours-malin-2026-12-24f';
 const FILES = ['./', './index.html', './three.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   // cache: 'reload' : on va chercher les fichiers tout neufs, pas une vieille copie gardée en route

@@ -10111,6 +10111,6 @@ window.__ours = { IQ, iStep, iceEvent, refreshBanquise, ICE, ILAND, IVILLAGE, IM
 
 })();
 </script>
-<script>if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<script>if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) { if (navigator.serviceWorker.controller) { let r = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!r) { r = true; location.reload(); } }); } addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(g => g.update()).catch(() => {})); }</script>
 </body>
 </html>
