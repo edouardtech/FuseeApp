@@ -3294,6 +3294,23 @@ requestAnimationFrame(frame);
     tip.textContent = otherIOS ? (EN ? 'Tap the Share button in the address bar (top right), then "Add to Home Screen". The game will then work without wifi!' : 'Touche le bouton Partager dans la barre d\'adresse (en haut à droite), puis « Sur l\'écran d\'accueil ». Ensuite, le jeu marche même sans wifi !')
       : EN ? 'In Safari, tap the Share button (square with an arrow), then "Add to Home Screen". The game will then work without wifi!' : 'Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l\'écran d\'accueil ». Ensuite, le jeu marche même sans wifi !';
   });
+  // Ouvert dans l'appli Google : on propose tout de suite de passer sur Safari
+  if (inApp && !standalone) setTimeout(() => {
+    if (document.getElementById('safariAsk')) return;
+    const w = document.createElement('div'); w.id = 'safariAsk';
+    w.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(10,14,24,.85);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font:700 20px/1.35 system-ui,sans-serif';
+    const bs = 'border:0;border-radius:16px;padding:14px 22px;font:800 20px system-ui,sans-serif;width:min(320px,86vw);cursor:pointer';
+    w.innerHTML = '<div style="font-size:44px">🧭</div><div style="max-width:360px">' + (EN ? 'To install the game on your Home Screen, open it in <b>Safari</b>.' : 'Pour installer le jeu sur ton écran d\'accueil, ouvre-le dans <b>Safari</b>.') + '</div>'
+      + '<button id="safariGo" style="' + bs + ';background:#ff8a2a;color:#fff">' + (EN ? 'Open in Safari' : 'Ouvrir dans Safari') + '</button>'
+      + '<button id="safariNo" style="' + bs + ';background:rgba(255,255,255,.15);color:#fff">' + (EN ? 'Stay here' : 'Rester ici') + '</button>'
+      + '<div id="safariHelp" style="font-size:15px;opacity:.8;max-width:340px"></div>';
+    document.body.appendChild(w);
+    w.querySelector('#safariGo').addEventListener('click', () => {
+      w.querySelector('#safariHelp').textContent = EN ? 'If nothing happens: tap ⋯ at the bottom, then "Open in Safari".' : 'Si rien ne se passe : touche ⋯ en bas, puis « Ouvrir dans Safari ».';
+      location.href = 'x-safari-' + location.href;
+    });
+    w.querySelector('#safariNo').addEventListener('click', () => w.remove());
+  }, 1200);
   addEventListener('appinstalled', () => { b.hidden = true; tip.hidden = true; });
 })();
 </script>
