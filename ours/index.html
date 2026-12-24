@@ -112,7 +112,7 @@ body { background: #2f6a3c; color: var(--ink); font-family: var(--ui); overflow:
 .coll span { background: #fff; border-radius: 10px; padding: 4px 8px; font-size: 13px; }
 
 /* Écran titre */
-#title { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; background: linear-gradient(180deg, rgba(20,40,30,.1), rgba(20,40,30,.45)); }
+#title { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; -webkit-overflow-scrolling: touch; gap: 6px; padding: 16px; text-align: center; background: linear-gradient(180deg, rgba(20,40,30,.1), rgba(20,40,30,.45)); }
 #pAcc, #pDuo, #pOpt { z-index: 14; }
 #title h1 { margin: 0; font: 700 clamp(56px, 15vw, 120px) var(--display); color: #fff; line-height: .9; text-shadow: 0 6px 0 var(--wood), 0 10px 30px rgba(0,0,0,.35); letter-spacing: .01em; }
 #title h1 span { display: block; color: var(--gold); text-shadow: 0 6px 0 var(--orange-d), 0 10px 30px rgba(0,0,0,.35); }
@@ -175,12 +175,12 @@ body { background: #2f6a3c; color: var(--ink); font-family: var(--ui); overflow:
   <p>Chipe des pique-niques, déguise-toi, pêche, cherche des trésors… et fais voler un camping-car !</p>
   <button class="btn go" id="bPlay">Jouer</button>
   <button class="btn" id="bNew" hidden>Nouvelle partie</button>
+  <button class="btn" id="bInstall" style="background:#3a8ad8;color:#fff" hidden></button>
+  <div id="installTip" hidden style="max-width:340px;margin:8px auto 0;font:700 14px/1.35 Nunito,sans-serif;color:#fff;background:rgba(0,0,0,.35);border-radius:14px;padding:10px 14px"></div>
   <button class="btn" id="bDuoT">👫 Jouer à deux</button>
   <button class="btn" id="bOptT">Options</button>
   <button class="btn small" id="bAccT" style="margin-top:6px"></button>
   <button class="btn small" id="bLangT" style="margin-top:6px"></button>
-  <button class="btn small" id="bInstall" style="margin-top:6px" hidden></button>
-  <div id="installTip" hidden style="max-width:340px;margin:8px auto 0;font:700 14px/1.35 Nunito,sans-serif;color:#fff;background:rgba(0,0,0,.35);border-radius:14px;padding:10px 14px"></div>
 </div>
 
 <div class="panel" id="pInv" hidden><div class="box">
@@ -9502,7 +9502,7 @@ $('oLang').addEventListener('click', switchLang); $('bLangT').addEventListener('
   b.textContent = inApp ? (EN ? '🧭 Open in Safari to install' : '🧭 Ouvrir dans Safari pour installer') : (EN ? '📲 Install the app' : '📲 Installer l\'appli');
   if (!standalone && /^https?:$/.test(location.protocol)) {
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; });
-    if (ios) b.hidden = false;
+    b.hidden = false;
   }
   b.addEventListener('click', async () => {
     if (ask) { ask.prompt(); const r = await ask.userChoice; if (r.outcome === 'accepted') b.hidden = true; ask = null; return; }
@@ -9530,6 +9530,7 @@ $('oLang').addEventListener('click', switchLang); $('bLangT').addEventListener('
       return;
     }
     tip.hidden = !tip.hidden;
+    if (!ios) { tip.textContent = EN ? 'Open the browser menu ⋮ (top right), then "Install app" or "Add to Home screen".' : 'Ouvre le menu ⋮ du navigateur (en haut à droite), puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».'; return; }
     tip.textContent = otherIOS ? (EN ? 'Tap the Share button in the address bar (top right), then "Add to Home Screen". The game will then work without wifi!' : 'Touche le bouton Partager dans la barre d\'adresse (en haut à droite), puis « Sur l\'écran d\'accueil ». Ensuite, le jeu marche même sans wifi !')
       : EN ? 'In Safari, tap the Share button (square with an arrow), then "Add to Home Screen". The game will then work without wifi!' : 'Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l\'écran d\'accueil ». Ensuite, le jeu marche même sans wifi !';
   });

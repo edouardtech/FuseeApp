@@ -196,9 +196,9 @@ body { background: #02040a; color: var(--ink); font-family: var(--hud); overflow
     <div class="achlist" id="achList" hidden></div>
     <div class="btns">
       <button class="go" id="startBtn" type="button">Lancer la mission</button>
+      <button class="ghost" id="installBtn" type="button" hidden>📲 Installer l'appli</button>
       <button class="ghost" id="fsBtn" type="button">Plein écran</button>
       <button class="ghost" id="langBtn" type="button">🇬🇧 English</button>
-      <button class="ghost" id="installBtn" type="button" hidden>📲 Installer l'appli</button>
     </div>
     <div id="installTip" hidden style="margin-top:10px;font-size:14px;line-height:1.4;color:var(--muted)"></div>
   </div>
@@ -3262,7 +3262,7 @@ requestAnimationFrame(frame);
   b.textContent = inApp ? (EN ? '🧭 Open in Safari to install' : '🧭 Ouvrir dans Safari pour installer') : (EN ? '📲 Install the app' : '📲 Installer l\'appli');
   if (!standalone && /^https?:$/.test(location.protocol)) {
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; });
-    if (ios) b.hidden = false;
+    b.hidden = false;
     if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
   b.addEventListener('click', async () => {
@@ -3291,6 +3291,7 @@ requestAnimationFrame(frame);
       return;
     }
     tip.hidden = !tip.hidden;
+    if (!ios) { tip.textContent = EN ? 'Open the browser menu ⋮ (top right), then "Install app" or "Add to Home screen".' : 'Ouvre le menu ⋮ du navigateur (en haut à droite), puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».'; return; }
     tip.textContent = otherIOS ? (EN ? 'Tap the Share button in the address bar (top right), then "Add to Home Screen". The game will then work without wifi!' : 'Touche le bouton Partager dans la barre d\'adresse (en haut à droite), puis « Sur l\'écran d\'accueil ». Ensuite, le jeu marche même sans wifi !')
       : EN ? 'In Safari, tap the Share button (square with an arrow), then "Add to Home Screen". The game will then work without wifi!' : 'Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l\'écran d\'accueil ». Ensuite, le jeu marche même sans wifi !';
   });
