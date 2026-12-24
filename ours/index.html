@@ -9511,6 +9511,24 @@ $('oLang').addEventListener('click', switchLang); $('bLangT').addEventListener('
       tip.textContent = EN ? 'If nothing happens: tap ⋯ (or the share icon) at the bottom, then "Open in Safari". Or copy this page\'s address and paste it into Safari.' : 'Si rien ne se passe : touche ⋯ (ou l\'icône de partage) en bas, puis « Ouvrir dans Safari ». Ou copie l\'adresse de la page et colle-la dans Safari.';
       location.href = 'x-safari-' + location.href; return;
     }
+    if (ios && !otherIOS) {
+    // Guide en grand : une flèche qui bouge montre le bouton Partager de Safari
+    const ipad = /ipad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let g = document.getElementById('a2hsGuide');
+    if (!g) {
+      g = document.createElement('div'); g.id = 'a2hsGuide';
+      g.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(10,14,24,.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font:700 20px/1.35 system-ui,sans-serif';
+      const st = document.createElement('style'); st.textContent = '@keyframes a2hsB{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,16px)}}@keyframes a2hsT{0%,100%{transform:translate(0,0)}50%{transform:translate(0,-16px)}}'; document.head.appendChild(st);
+      g.addEventListener('click', () => { g.hidden = true; });
+      document.body.appendChild(g);
+    }
+    const steps = EN ? ['1. Tap the <b>Share</b> button ' + (ipad ? '(top right)' : '(at the bottom)') + ' <span style="font-size:28px">⬆️</span>', '2. Scroll down and tap <b>“Add to Home Screen”</b> <span style="font-size:28px">➕</span>', '3. Tap <b>Add</b> — the game is on your Home Screen!']
+      : ['1. Touche le bouton <b>Partager</b> ' + (ipad ? '(en haut à droite)' : '(en bas de l\'écran)') + ' <span style="font-size:28px">⬆️</span>', '2. Descends et touche <b>« Sur l\'écran d\'accueil »</b> <span style="font-size:28px">➕</span>', '3. Touche <b>Ajouter</b> : le jeu est sur ton écran d\'accueil !'];
+    const arrow = ipad ? '<div style="position:fixed;top:8px;right:70px;font-size:64px;animation:a2hsT 1s ease-in-out infinite">⬆️</div>' : '<div style="position:fixed;bottom:58px;left:50%;font-size:64px;animation:a2hsB 1s ease-in-out infinite">⬇️</div>';
+    g.innerHTML = '<div style="font-size:30px">📲</div>' + steps.map(t => '<div style="max-width:360px">' + t + '</div>').join('') + '<div style="font-size:15px;opacity:.75;margin-top:10px">' + (EN ? 'Tap anywhere to close' : 'Touche l\'écran pour fermer') + '</div>' + arrow;
+    g.hidden = false;
+      return;
+    }
     tip.hidden = !tip.hidden;
     tip.textContent = otherIOS ? (EN ? 'Tap the Share button in the address bar (top right), then "Add to Home Screen". The game will then work without wifi!' : 'Touche le bouton Partager dans la barre d\'adresse (en haut à droite), puis « Sur l\'écran d\'accueil ». Ensuite, le jeu marche même sans wifi !')
       : EN ? 'In Safari, tap the Share button (square with an arrow), then "Add to Home Screen". The game will then work without wifi!' : 'Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l\'écran d\'accueil ». Ensuite, le jeu marche même sans wifi !';
